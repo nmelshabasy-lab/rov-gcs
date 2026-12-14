@@ -1,0 +1,4 @@
+pygame>=2.5
+pymavlink>=2.4.40
+pytest>=8.0
+ruff>=0.5

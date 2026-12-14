@@ -11,11 +11,44 @@
     "max_bytes": 1000000,
     "backup_count": 3
   },
-  "network": {
-    "mnflty_ip": "192.168.1.10",
-    "mnflty_port": 5000
+  "vehicle": {
+    "connection": "udpin:0.0.0.0:14550",
+    "control_rate_hz": 20,
+    "telemetry_rate_hz": 2,
+    "input_timeout_s": 1.0,
+    "link_timeout_s": 3.0,
+    "command_timeout_s": 3.0
   },
-  "mavlink": {
-    "device": "udp:127.0.0.1:14550"
+  "control": {
+    "keyboard_gain": 0.5,
+    "axes": {
+      "surge": ["left_stick_y", "surge"],
+      "sway": ["left_stick_x", "sway"],
+      "heave": ["right_stick_y", "heave"],
+      "yaw": ["right_stick_x", "yaw"]
+    },
+    "keys": {
+      "w": {"surge": 1}, "s": {"surge": -1},
+      "d": {"sway": 1}, "a": {"sway": -1},
+      "r": {"heave": 1}, "f": {"heave": -1},
+      "e": {"yaw": 1}, "q": {"yaw": -1}
+    },
+    "buttons": {
+      "arm": ["options", "arm"],
+      "disarm": ["create", "disarm"],
+      "mode:MANUAL": ["triangle"],
+      "mode:STABILIZE": ["square"],
+      "mode:ALT_HOLD": ["circle"]
+    },
+    "hotkeys": {
+      "f1": "arm", "f2": "disarm", "f3": "mode:MANUAL", "f4": "mode:STABILIZE",
+      "f8": "admin:status"
+    }
+  },
+  "admin": {
+    "host": "127.0.0.1",
+    "port": 5001,
+    "token": "change-me",
+    "services": ["bridge", "camera_streamer"]
   }
 }

@@ -1,9 +1,9 @@
 [project]
 name = "rov-gcs"
-version = "0.1.0"
-description = "AAST Triton ROVs - Ground Control Station (Phase 1)"
+version = "0.2.0"
+description = "AAST Triton ROVs - Ground Control Station"
 requires-python = ">=3.10"
-dependencies = ["pygame>=2.5"]
+dependencies = ["pygame>=2.5", "pymavlink>=2.4.40"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -11,4 +11,4 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "tools"]

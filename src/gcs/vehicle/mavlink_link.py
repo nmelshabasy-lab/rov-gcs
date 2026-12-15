@@ -83,16 +83,24 @@ class MavlinkLink(threading.Thread):
             self._update_failsafe(now)
             self._check_pending(now)
             if now >= next_hb:
-                self._send_gcs_heartbeat()
+                self._guard(self._send_gcs_heartbeat)
                 next_hb = now + 1.0
             if now >= next_ctrl:
-                self._send_control()
+                self._guard(self._send_control)
                 next_ctrl = now + self.control_period
             if now >= next_tel:
                 self._publish_telemetry()
                 next_tel = now + self.telemetry_period
             time.sleep(0.005)
         log.info("MAVLink link stopped")
+
+    @staticmethod
+    def _guard(send):
+        """Run a send; a network hiccup must never kill the link thread."""
+        try:
+            send()
+        except OSError as exc:
+            log.debug("MAVLink send failed: %s", exc)
 
     def _connect(self):
         from pymavlink import mavutil  # imported here so unit tests don't need it
@@ -108,7 +116,12 @@ class MavlinkLink(threading.Thread):
     # ------------------------------------------------------------------ receiving
     def _read_messages(self):
         while True:
-            msg = self.master.recv_match(blocking=False)
+            try:
+                msg = self.master.recv_match(blocking=False)
+            except OSError:
+                # Windows reports "port unreachable" (vehicle gone) as an error on the next
+                # read of a UDP socket. That is not fatal: treat it as "no message".
+                return
             if msg is None:
                 return
             kind = msg.get_type()

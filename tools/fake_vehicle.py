@@ -5,9 +5,14 @@ It sends heartbeats + depth to the GCS, answers arm/disarm and mode changes, and
 MANUAL_CONTROL (heave moves the depth). Stop it to test the link-lost failsafe.
 """
 import argparse
+import platform
 import time
 
 from pymavlink import mavutil
+
+# pymavlink on Windows also binds the *destination* port locally for udpout, which collides
+# with the GCS listening on that port (WinError 10013). Pretend we are not on Windows.
+platform.system = lambda: "Linux"
 
 MODES = {"STABILIZE": 0, "ALT_HOLD": 2, "MANUAL": 19}
 
@@ -40,7 +45,10 @@ def main():
             next_hud = now + 0.25
 
         while True:
-            msg = mav.recv_match(blocking=False)
+            try:
+                msg = mav.recv_match(blocking=False)
+            except OSError:
+                break  # Windows: "port unreachable" (GCS not started yet) is not fatal
             if msg is None:
                 break
             kind = msg.get_type()

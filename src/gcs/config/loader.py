@@ -30,6 +30,14 @@ DEFAULTS = {
         "hotkeys": {},
     },
     "admin": {"host": "127.0.0.1", "port": 5001, "token": "change-me", "services": []},
+    "mnflty": {"host": "127.0.0.1", "port": 5000, "heartbeat_s": 1.0, "timeout_s": 1.0,
+               "backoff_min_s": 0.5, "backoff_max_s": 8.0},
+    "bridge": {"host": "127.0.0.1", "port": 5000, "serial_port": "socket://127.0.0.1:7000",
+               "baud": 115200, "settle_s": 0.0, "retry_min_s": 0.5, "retry_max_s": 5.0,
+               "traffic_log": "logs/mnflty_traffic.log"},
+    "video": {"listen_host": "0.0.0.0", "listen_port": 5600, "offline_after_s": 1.0,
+              "stats_period_s": 1.0,
+              "streamer": {"dest_host": "127.0.0.1", "dest_port": 5600, "cameras": []}},
 }
 
 

@@ -4,6 +4,7 @@ Subscribes: input.state, input.key
 Publishes:  vehicle.motion   {"surge","sway","heave","yaw"}  each -1.0 .. 1.0, every tick
             vehicle.command  {"type": "arm"|"disarm"|"mode", "mode": "MANUAL"}  on button edges
             admin.request    {"cmd": "status"}               for hotkeys like "admin:status"
+            payload.command  {"payload", "action", "param"}  for "payload:gripper_a:close"
 """
 import logging
 
@@ -24,6 +25,14 @@ def action_to_message(action):
         return "vehicle.command", {"type": "disarm"}
     if action.startswith("mode:"):
         return "vehicle.command", {"type": "mode", "mode": action.split(":", 1)[1]}
+    if action == "payloads:stop_all":
+        return "payload.command", {"type": "stop_all"}
+    if action.startswith("payload:"):      # payload:<name>:<action>[:<param>]
+        parts = action.split(":")
+        message = {"payload": parts[1], "action": parts[2], "param": 0}
+        if len(parts) > 3:
+            message["param"] = int(parts[3])
+        return "payload.command", message
     if action.startswith("admin:"):
         return "admin.request", {"cmd": action.split(":", 1)[1], "args": {}}
     return None, None

@@ -22,33 +22,158 @@
   "control": {
     "keyboard_gain": 0.5,
     "axes": {
-      "surge": ["left_stick_y", "surge"],
-      "sway": ["left_stick_x", "sway"],
-      "heave": ["right_stick_y", "heave"],
-      "yaw": ["right_stick_x", "yaw"]
+      "surge": [
+        "left_stick_y",
+        "surge"
+      ],
+      "sway": [
+        "left_stick_x",
+        "sway"
+      ],
+      "heave": [
+        "right_stick_y",
+        "heave"
+      ],
+      "yaw": [
+        "right_stick_x",
+        "yaw"
+      ]
     },
     "keys": {
-      "w": {"surge": 1}, "s": {"surge": -1},
-      "d": {"sway": 1}, "a": {"sway": -1},
-      "r": {"heave": 1}, "f": {"heave": -1},
-      "e": {"yaw": 1}, "q": {"yaw": -1}
+      "w": {
+        "surge": 1
+      },
+      "s": {
+        "surge": -1
+      },
+      "d": {
+        "sway": 1
+      },
+      "a": {
+        "sway": -1
+      },
+      "r": {
+        "heave": 1
+      },
+      "f": {
+        "heave": -1
+      },
+      "e": {
+        "yaw": 1
+      },
+      "q": {
+        "yaw": -1
+      }
     },
     "buttons": {
-      "arm": ["options", "arm"],
-      "disarm": ["create", "disarm"],
-      "mode:MANUAL": ["triangle"],
-      "mode:STABILIZE": ["square"],
-      "mode:ALT_HOLD": ["circle"]
+      "arm": [
+        "options",
+        "arm"
+      ],
+      "disarm": [
+        "create",
+        "disarm"
+      ],
+      "mode:MANUAL": [
+        "triangle"
+      ],
+      "mode:STABILIZE": [
+        "square"
+      ],
+      "mode:ALT_HOLD": [
+        "circle"
+      ],
+      "payload:gripper_a:open": [
+        "l1"
+      ],
+      "payload:gripper_a:close": [
+        "r1"
+      ],
+      "payload:gripper_b:open": [
+        "dpad_left"
+      ],
+      "payload:gripper_b:close": [
+        "dpad_right"
+      ],
+      "payload:pump_a:on": [
+        "dpad_up"
+      ],
+      "payload:pump_a:off": [
+        "dpad_down"
+      ],
+      "payload:pump_b:on": [
+        "l3"
+      ],
+      "payload:pump_b:off": [
+        "r3"
+      ]
     },
     "hotkeys": {
-      "f1": "arm", "f2": "disarm", "f3": "mode:MANUAL", "f4": "mode:STABILIZE",
-      "f8": "admin:status"
+      "f1": "arm",
+      "f2": "disarm",
+      "f3": "mode:MANUAL",
+      "f4": "mode:STABILIZE",
+      "f8": "admin:status",
+      "g": "payload:gripper_a:close",
+      "h": "payload:gripper_a:open",
+      "j": "payload:pump_a:on",
+      "k": "payload:pump_a:off",
+      "x": "payloads:stop_all"
     }
   },
   "admin": {
     "host": "127.0.0.1",
     "port": 5001,
     "token": "change-me",
-    "services": ["bridge", "camera_streamer"]
+    "services": [
+      "bridge",
+      "camera_streamer"
+    ]
+  },
+  "mnflty": {
+    "host": "127.0.0.1",
+    "port": 5000,
+    "heartbeat_s": 1.0,
+    "timeout_s": 1.0,
+    "backoff_min_s": 0.5,
+    "backoff_max_s": 8.0
+  },
+  "bridge": {
+    "host": "127.0.0.1",
+    "port": 5000,
+    "serial_port": "socket://127.0.0.1:7000",
+    "baud": 115200,
+    "settle_s": 0.0,
+    "retry_min_s": 0.5,
+    "retry_max_s": 5.0,
+    "traffic_log": "logs/mnflty_traffic.log"
+  },
+  "video": {
+    "listen_host": "0.0.0.0",
+    "listen_port": 5600,
+    "offline_after_s": 1.0,
+    "stats_period_s": 1.0,
+    "streamer": {
+      "dest_host": "127.0.0.1",
+      "dest_port": 5600,
+      "cameras": [
+        {
+          "id": 0,
+          "source": "test",
+          "width": 640,
+          "height": 480,
+          "fps": 15,
+          "quality": 60
+        },
+        {
+          "id": 1,
+          "source": "test",
+          "width": 640,
+          "height": 480,
+          "fps": 15,
+          "quality": 60
+        }
+      ]
+    }
   }
 }

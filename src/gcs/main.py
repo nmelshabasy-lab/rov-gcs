@@ -1,30 +1,17 @@
-"""Entry point: python -m gcs.main"""
+"""Headless entry point (no window): python -m gcs.main
+The GUI is started with: python -m gcs.gui
+"""
 import logging
 import queue
 import time
 
-from gcs.admin.client import AdminService
-from gcs.bus.event_bus import EventBus
 from gcs.config.loader import load_config
-from gcs.input.profiles import ProfileManager
-from gcs.input.sampler import InputSampler
 from gcs.logging_setup import setup_logging
-from gcs.mnflty.client import MnfltyClient
-from gcs.vehicle.actions import ActionMapper
-from gcs.vehicle.mavlink_link import MavlinkLink
-from gcs.video.viewer import VideoViewer
+from gcs.services import Services
 
 
-def main():
-    cfg = load_config("config/config.json")
-    setup_logging(**cfg["logging"])
-    log = logging.getLogger("gcs.main")
-
-    bus = EventBus()
-    profiles = ProfileManager(cfg["profiles_file"], cfg["input"]["default_profile"])
-    ActionMapper(bus, cfg["control"])  # input -> vehicle.motion / vehicle.command / payload.command
-
-    # Operator notifications. The Phase 4 GUI will subscribe to the same topics.
+def print_notifications(bus):
+    """Operator messages for the console. The GUI shows the same events in its panels."""
     bus.subscribe("input.controller.connected", lambda d: print(f"[+] Controller: {d['name']}"))
     bus.subscribe("input.controller.disconnected", lambda d: print(f"[-] Lost: {d['name']}"))
     bus.subscribe("vehicle.link", lambda d: print(
@@ -39,34 +26,30 @@ def main():
     bus.subscribe("mnflty.state", lambda d: print(
         f"[MNFLTY] {d['state']}" + ("" if d["mcu_ok"] is None else
                                     " (microcontroller OK)" if d["mcu_ok"] else
-                                    " (MICROCONTROLLER NOT CONNECTED)")
-        + (f" - {d['detail']}" if d["state"] == "disconnected" and d["detail"] else "")))
+                                    " (MICROCONTROLLER NOT CONNECTED)")))
     bus.subscribe("payload.result", lambda d: print(
         f"[PAYLOAD] {_describe(d['request'])}: "
         f"{'OK' if d['ok'] else 'FAILED - ' + str(d['error'])}"))
     bus.subscribe("video.camera_state", lambda d: print(
         f"[VIDEO] camera {d['camera']} {'ONLINE' if d['online'] else 'OFFLINE'}"))
 
-    motion_q = bus.subscribe_queue("vehicle.motion", maxsize=1)    # thread-safe hand-off
-    telemetry_q = bus.subscribe_queue("vehicle.telemetry", maxsize=1)
-    video_q = bus.subscribe_queue("video.stats", maxsize=1)
 
-    sampler = InputSampler(bus, cfg["input"], profiles)
-    link = MavlinkLink(bus, cfg["vehicle"])
-    admin = AdminService(bus, cfg["admin"])
-    mnflty = MnfltyClient(bus, cfg["mnflty"])
-    viewer = VideoViewer(bus, cfg["video"])
-    threads = [sampler, link, admin, mnflty]
-    viewer.start()
-    for t in threads:
-        t.start()
-    log.info("GCS running. F1 arm, F2 disarm, F3 MANUAL, F4 STABILIZE, F8 admin status; "
-             "G/H gripper A close/open, J/K pump A on/off, X stop all payloads. Ctrl+C quits.")
-
+def main():
+    cfg = load_config("config/config.json")
+    setup_logging(**cfg["logging"])
+    log = logging.getLogger("gcs.main")
+    services = Services(cfg)
+    print_notifications(services.bus)
+    motion_q = services.bus.subscribe_queue("vehicle.motion", maxsize=1)
+    telemetry_q = services.bus.subscribe_queue("vehicle.telemetry", maxsize=1)
+    video_q = services.bus.subscribe_queue("video.stats", maxsize=1)
+    services.start()
+    log.info("GCS running (headless). F1 arm, F2 disarm, F3 MANUAL, F4 STABILIZE, F8 admin "
+             "status; G/H gripper A close/open, J/K pump A on/off, X stop all payloads.")
     cams = ""
     try:
-        while sampler.is_alive():
-            time.sleep(1.0)  # print once a second, not at 50 Hz
+        while services.sampler.is_alive():
+            time.sleep(1.0)
             try:
                 cams = _cams_text(video_q.get_nowait())
             except queue.Empty:
@@ -83,11 +66,9 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        viewer.stop()
-        for t in threads:
-            t.stop()
-        for t in threads:
-            t.join(timeout=2)
+        alive = services.stop()
+        if alive:
+            print(f"WARNING: threads still running: {alive}")
 
 
 def _describe(request):

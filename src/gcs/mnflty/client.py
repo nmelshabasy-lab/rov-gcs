@@ -1,13 +1,14 @@
 """GCS-side MNFLTY client: talks to the bridge, publishes results on the bus.
 
-Subscribes (queue): payload.command
-    {"payload": "gripper_a", "action": "close", "param": 0}     (type defaults to "action")
-    {"type": "stop_all"}   {"type": "status"}
+Subscribes (queue): payload.command, for example
+``{"payload": "gripper_a", "action": "close", "param": 0}``, or ``{"type": "stop_all"}``
+or ``{"type": "status"}``.
+
 Publishes:
-    mnflty.state    {"state": "connecting|connected|disconnected", "mcu_ok": bool|None,
-                     "detail": str, "retry_in": float|None}
-    payload.result  {"request": {...}, "ok": bool, "error": str|None}
-    payload.status  {"grippers_deg": [a, b], "pumps": [a, b], "watchdog": bool}
+
+* ``mnflty.state``: {"state": "connecting|connected|disconnected", "mcu_ok", "detail", "retry_in"}
+* ``payload.result``: {"request", "ok", "error"}
+* ``payload.status``: {"grippers_deg": [a, b], "pumps": [a, b], "watchdog": bool}
 """
 import logging
 import queue

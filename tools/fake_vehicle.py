@@ -27,7 +27,7 @@ def main():
     mavlink = mavutil.mavlink
     armed, mode, depth = False, MODES["MANUAL"], 0.0
     last_ctrl, ctrl_warned, last_xyzr = None, False, None
-    start = last = next_hb = next_hud = next_print = time.monotonic()
+    start = last = next_hb = next_hud = next_print = next_status = time.monotonic()
     print(f"[fake vehicle] sending to {args.out}. Ctrl+C to stop.")
 
     while args.seconds == 0 or time.monotonic() - start < args.seconds:
@@ -40,6 +40,10 @@ def main():
             mav.mav.heartbeat_send(mavlink.MAV_TYPE_SUBMARINE, mavlink.MAV_AUTOPILOT_ARDUPILOTMEGA,
                                    base, mode, mavlink.MAV_STATE_ACTIVE)
             next_hb = now + 1.0
+        if now >= next_status:
+            mav.mav.attitude_send(0, 0.05, -0.02, 1.2, 0, 0, 0)
+            mav.mav.sys_status_send(0, 0, 0, 0, 15200, -1, 80, 0, 0, 0, 0, 0, 0)
+            next_status = now + 1.0
         if now >= next_hud:
             mav.mav.vfr_hud_send(0, 0, 0, 0, -depth, 0)
             next_hud = now + 0.25

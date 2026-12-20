@@ -175,5 +175,15 @@
         }
       ]
     }
+  },
+  "gui": {
+    "refresh_ms": 50,
+    "camera_slots": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "payload_status_s": 2.0
   }
 }

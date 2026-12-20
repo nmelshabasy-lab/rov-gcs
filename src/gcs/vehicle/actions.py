@@ -1,12 +1,16 @@
 """Turns raw input (sticks, buttons, keys) into vehicle actions.
 
-Subscribes: input.state, input.key
-Publishes:  vehicle.motion   {"surge","sway","heave","yaw"}  each -1.0 .. 1.0, every tick
-            vehicle.command  {"type": "arm"|"disarm"|"mode", "mode": "MANUAL"}  on button edges
-            admin.request    {"cmd": "status"}               for hotkeys like "admin:status"
-            payload.command  {"payload", "action", "param"}  for "payload:gripper_a:close"
+Subscribes: input.state, input.key, control.update.
+
+Publishes (one line each):
+
+* ``vehicle.motion``: {"surge","sway","heave","yaw"}, each -1.0 .. 1.0, every tick.
+* ``vehicle.command``: {"type": "arm"|"disarm"|"mode", "mode": "MANUAL"}, on button edges.
+* ``admin.request``: {"cmd": "status"}, for hotkeys like "admin:status".
+* ``payload.command``: {"payload", "action", "param"}, for "payload:gripper_a:close".
 """
 import logging
+import queue
 
 log = logging.getLogger(__name__)
 
@@ -41,15 +45,32 @@ def action_to_message(action):
 class ActionMapper:
     def __init__(self, bus, control_cfg):
         self.bus = bus
+        self._load(control_cfg)
+        self._keys_down = set()   # only touched from the sampler thread (bus handlers)
+        self._prev_pressed = {}
+        # The GUI edits bindings and publishes a whole new control dict here. It is applied
+        # on the sampler thread, so the mapper never sees a dict change size mid-iteration (R15).
+        self._update_q = bus.subscribe_queue("control.update", maxsize=5)
+        bus.subscribe("input.state", self.on_state)
+        bus.subscribe("input.key", self.on_key)
+
+    def _load(self, control_cfg):
         self.axes = control_cfg["axes"]
         self.keys = control_cfg.get("keys", {})
         self.buttons = control_cfg.get("buttons", {})
         self.hotkeys = control_cfg.get("hotkeys", {})
         self.key_gain = float(control_cfg.get("keyboard_gain", 0.5))
-        self._keys_down = set()   # only touched from the sampler thread (bus handlers)
-        self._prev_pressed = {}
-        bus.subscribe("input.state", self.on_state)
-        bus.subscribe("input.key", self.on_key)
+
+    def _apply_pending_updates(self):
+        latest = None
+        while True:
+            try:
+                latest = self._update_q.get_nowait()
+            except queue.Empty:
+                break
+        if latest is not None:
+            self._load(latest)
+            log.info("Bindings updated")
 
     def compute_motion(self, state):
         axes = state.get("axes", {})
@@ -78,6 +99,7 @@ class ActionMapper:
         return fired
 
     def on_state(self, state):
+        self._apply_pending_updates()
         self.bus.publish("vehicle.motion", self.compute_motion(state))
         for action in self.detect_commands(state):
             self._emit(action)
@@ -86,7 +108,9 @@ class ActionMapper:
         key, down = event["key"], event["down"]
         (self._keys_down.add if down else self._keys_down.discard)(key)
         if down and key in self.hotkeys:
-            self._emit(self.hotkeys[key])
+            actions = self.hotkeys[key]
+            for action in ([actions] if isinstance(actions, str) else actions):
+                self._emit(action)
 
     def _emit(self, action):
         topic, data = action_to_message(action)

@@ -1,19 +1,19 @@
 """MNFLTY protocol: how the GCS talks to the payload microcontroller (Arduino).
 
-Frame (binary, 3 + LEN bytes):
+Frame layout::
 
     +------+-----+------+-----+----------+-----+
     | 0xA5 | LEN | TYPE | SEQ |  ARGS... | CRC |
     +------+-----+------+-----+----------+-----+
       SOF    1B    <--------- BODY (LEN bytes) -->   1B
 
-    SOF  start marker, lets a receiver re-synchronise after garbage
-    LEN  number of BODY bytes (TYPE + SEQ + ARGS), 2..16
-    TYPE what the frame is (table below)
-    SEQ  1..255, chosen by the sender and echoed in the reply (0 = unsolicited)
-    CRC  CRC-8 (poly 0x07, init 0) over LEN + BODY
+* SOF: start marker, lets a receiver re-synchronise after garbage.
+* LEN: number of BODY bytes (TYPE + SEQ + ARGS), 2..16.
+* TYPE: what the frame is (see the constants below).
+* SEQ: 1..255, chosen by the sender and echoed in the reply (0 = unsolicited).
+* CRC: CRC-8 (polynomial 0x07, init 0) over LEN and BODY.
 
-Integers identify everything: message TYPE, PAYLOAD id and ACTION id (tables below).
+Integers identify everything: message TYPE, PAYLOAD id and ACTION id.
 """
 from dataclasses import dataclass
 

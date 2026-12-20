@@ -1,17 +1,19 @@
 """Video transport: JPEG frames cut into UDP packets.
 
-Why JPEG-over-UDP (justification, R31):
-* Video is latency-sensitive and loss-tolerant. If a frame is late or damaged, showing the NEXT
-  frame is better than waiting. TCP would stall every camera behind one lost packet and let
-  latency build up; UDP lets us simply drop what is old.
-* JPEG: every frame stands alone (no dependency on earlier frames, so one loss never smears
-  the picture), it is cheap to encode on a small bottomside computer, and OpenCV handles it.
-* A 640x480 JPEG is 20-60 KB, bigger than one safe UDP packet, so each frame is split into
-  chunks of at most 1200 bytes and reassembled by the viewer; incomplete frames are dropped.
+Why JPEG over UDP (R31):
 
-Packet = 15-byte header + chunk of JPEG data:
-    magic "MV" (2) | camera id (1) | frame id (4) | chunk index (2) | chunk count (2) |
-    sender timestamp in ms (4) | data
+* Video is latency-sensitive and loss-tolerant. If a frame is late or damaged, showing the
+  next frame is better than waiting. TCP would stall every camera behind one lost packet and
+  let latency build up; UDP lets us drop what is old.
+* JPEG: every frame stands alone, so one loss never smears the picture. It is cheap to encode
+  on a small bottomside computer, and OpenCV handles it.
+* A 640x480 JPEG is 20 to 60 KB, bigger than one safe UDP packet. Each frame is split into
+  chunks of at most 1200 bytes and reassembled by the viewer. Incomplete frames are dropped.
+
+Packet layout, a 15-byte header followed by a chunk of JPEG data::
+
+    magic "MV" (2) | camera id (1) | frame id (4) | chunk index (2) |
+    chunk count (2) | sender timestamp in ms (4) | data
 """
 import struct
 from collections import namedtuple

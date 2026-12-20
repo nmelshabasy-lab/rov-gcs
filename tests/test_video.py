@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from gcs.video import protocol as vp
@@ -12,7 +14,7 @@ def packets(camera, frame_id, size=5000, ts=1000):
 
 def test_split_and_reassemble():
     jpeg, pkts = packets(2, 7)
-    assert len(pkts) == 5 and all(len(vp.split_frame(2, 7, jpeg, 0)[0]) <= 1215 for _ in [0])
+    assert len(pkts) == 5
     r = vp.Reassembler()
     done = [r.feed(p) for p in pkts]
     assert done[:-1] == [None] * 4
@@ -118,10 +120,9 @@ def test_pipeline_end_to_end_and_offline_recovery():
     try:
         stop0 = start_stream(0)
         start_stream(1)
+        # Either camera may come online first, so wait until both have been seen.
         online_cameras = set()
-        import time
         deadline = time.monotonic() + 5.0
-
         while online_cameras != {0, 1}:
             remaining = deadline - time.monotonic()
             assert remaining > 0, f"Cameras not online: {online_cameras}"

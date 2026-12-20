@@ -1,15 +1,20 @@
 """MAVLink link to the vehicle (via MAVProxy's network output).
 
-One thread owns the connection (pymavlink is not thread-safe) and does everything:
-reads messages, sends commands, streams MANUAL_CONTROL at a steady rate, runs the failsafe.
+One thread owns the connection (pymavlink is not thread-safe) and does everything: reads
+messages, sends commands, streams MANUAL_CONTROL at a steady rate, runs the failsafe.
 
-Subscribes (queues): vehicle.motion, vehicle.command, input.controller.connected/disconnected
-Publishes: vehicle.link        {"connected": bool}
-           vehicle.telemetry   {"connected","armed","mode","depth_m","failsafe":[...]}
-           vehicle.command_result {"command","ok","detail"}
-           vehicle.failsafe    {"active": bool, "reasons": [...]}
+Subscribes (queues): vehicle.motion, vehicle.command, input.controller.connected and
+input.controller.disconnected.
+
+Publishes:
+
+* ``vehicle.link``: {"connected": bool}
+* ``vehicle.telemetry``: connected, armed, mode, depth, attitude, battery, failsafe
+* ``vehicle.command_result``: {"command", "ok", "detail"}
+* ``vehicle.failsafe``: {"active": bool, "reasons": [...]}
 """
 import logging
+import math
 import queue
 import threading
 import time
@@ -60,6 +65,8 @@ class MavlinkLink(threading.Thread):
         self.custom_mode = None
         self.mode_name = "UNKNOWN"
         self.depth_m = None
+        self.attitude = {"roll_deg": None, "pitch_deg": None, "yaw_deg": None}
+        self.battery = {"battery_v": None, "battery_pct": None}
         self.controller_lost = False
         self.active_failsafe = set()
         self.pending = None
@@ -92,7 +99,17 @@ class MavlinkLink(threading.Thread):
                 self._publish_telemetry()
                 next_tel = now + self.telemetry_period
             time.sleep(0.005)
+        self._close_connection()
         log.info("MAVLink link stopped")
+
+    def _close_connection(self):
+        """R16: the UDP socket must be closed, not just abandoned."""
+        if self.master is not None:
+            try:
+                self.master.close()
+            except OSError:
+                pass
+            self.master = None
 
     @staticmethod
     def _guard(send):
@@ -131,6 +148,14 @@ class MavlinkLink(threading.Thread):
                 self._on_ack(msg)
             elif kind == "VFR_HUD":
                 self.depth_m = round(-float(msg.alt), 2)
+            elif kind == "ATTITUDE":
+                self.attitude = {"roll_deg": round(math.degrees(msg.roll), 1),
+                                 "pitch_deg": round(math.degrees(msg.pitch), 1),
+                                 "yaw_deg": round(math.degrees(msg.yaw) % 360, 1)}
+            elif kind == "SYS_STATUS":
+                self.battery = {"battery_v": round(msg.voltage_battery / 1000.0, 2),
+                                "battery_pct": msg.battery_remaining if msg.battery_remaining >= 0
+                                else None}
 
     def _on_heartbeat(self, msg):
         mavlink = self.mavutil.mavlink
@@ -262,4 +287,6 @@ class MavlinkLink(threading.Thread):
             "mode": self.mode_name,
             "depth_m": self.depth_m,
             "failsafe": sorted(self.active_failsafe),
+            **self.attitude,
+            **self.battery,
         })
